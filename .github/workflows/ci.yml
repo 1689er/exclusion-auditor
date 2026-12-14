@@ -11,11 +11,21 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }}, ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        # Every supported Python on Linux; the newest on Windows (where most
+        # enterprise users run it: BOM'd CSVs, UTF-16 redirects, .exe
+        # launchers) and macOS. All are free on public repos.
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: windows-latest
+            python-version: "3.15"
+          - os: macos-latest
+            python-version: "3.15"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Python ${{ matrix.python-version }}
@@ -26,11 +36,27 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run tests
         run: pytest -q
+      # The runbook's own steps, in Windows PowerShell 5.1, whose `>` writes
+      # UTF-16: one run writes the confidential + sanitized reports, then
+      # --verify-share must pass the sanitized file and flag the confidential one.
+      - name: Runbook smoke test (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $out = $env:RUNNER_TEMP
+          exclusion-auditor -c examples/demo.yaml --format json --share-out "$out\audit.sanitized.json" > "$out\audit.CONFIDENTIAL.json"
+          if ($LASTEXITCODE -ne 0) { throw "audit run failed ($LASTEXITCODE)" }
+          $bytes = [IO.File]::ReadAllBytes("$out\audit.CONFIDENTIAL.json")
+          Write-Host ("confidential report starts with bytes: {0:X2} {1:X2}" -f $bytes[0], $bytes[1])
+          exclusion-auditor --verify-share "$out\audit.sanitized.json"
+          if ($LASTEXITCODE -ne 0) { throw "sanitized report not judged safe ($LASTEXITCODE)" }
+          exclusion-auditor --verify-share "$out\audit.CONFIDENTIAL.json"
+          if ($LASTEXITCODE -ne 1) { throw "confidential report not flagged ($LASTEXITCODE)" }
+          exit 0
 
   # One stable check for branch protection to require, whatever the matrix
-  # holds: the ruleset can require "All tests passed" instead of each
-  # "test (3.x)", so adding or dropping a Python version never needs a
-  # ruleset edit. `always()` matters: a SKIPPED required check counts as
+  # holds: the ruleset requires "All tests passed" instead of each test job,
+  # so adding or dropping a Python version or OS never needs a ruleset edit. `always()` matters: a SKIPPED required check counts as
   # passing, so this job must run (and fail) when any matrix job fails.
   all-tests:
     name: All tests passed
