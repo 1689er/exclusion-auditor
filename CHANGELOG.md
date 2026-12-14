@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format is based on
 - **Python 3.10 or newer is required.** Python 3.9 reached end of life in October 2025
   (no more security fixes) and GitHub's current runners no longer provide it. CI tests
   3.10–3.15. If you're stuck on 3.9, v0.2.2 still installs there.
+- CI also runs on **Windows** and **macOS** (newest Python), not only Linux, and the Windows
+  job runs the runbook's own steps in Windows PowerShell 5.1 (UTF-16 `>` redirect, then
+  `--verify-share` must pass the sanitized report and flag the confidential one).
 - CI adds one aggregate check, **All tests passed**, that fails if any Python version's tests
   fail. Branch protection can require just that check, so the test matrix can change
   without editing the ruleset.
