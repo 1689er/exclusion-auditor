@@ -14,7 +14,7 @@ python -m pip install -e ".[dev]"   # editable install + pytest
 pytest -q                            # run the suite
 exclusion-auditor --config examples/demo.yaml   # try the demo
 ```
-Requires Python 3.9+.
+Requires Python 3.10+.
 
 ## The most valuable contribution: risk rules
 New rules (and data-list entries) are the highest-impact thing you can add.

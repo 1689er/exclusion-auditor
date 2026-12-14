@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 ### Changed
+- **Python 3.10 or newer is required.** Python 3.9 reached end of life in October 2025
+  (no more security fixes) and GitHub's current runners no longer provide it. CI tests
+  3.10–3.15. If you're stuck on 3.9, v0.2.2 still installs there.
 - CI adds one aggregate check, **All tests passed**, that fails if any Python version's tests
   fail. Branch protection can require just that check, so the test matrix can change
   without editing the ruleset.
