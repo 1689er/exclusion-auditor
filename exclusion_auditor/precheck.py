@@ -30,6 +30,7 @@ from typing import Optional, Tuple
 
 from .adapters.crowdstrike import CrowdStrikeAdapter, VALID_TYPES
 from .config import Config
+from .validation import as_list
 
 # Friendly labels for the probe output.
 _TYPE_LABEL = {
@@ -76,10 +77,11 @@ def run(config_path: str) -> int:
         print(f"precheck: {exc}", file=sys.stderr)
         return 1
 
-    types = [t for t in cfg.adapter_opts.get("exclusion_types", list(VALID_TYPES))
-             if t in _TYPE_LABEL]
-    member_cids = cfg.adapter_opts.get("member_cids") or [None]
-    probe_cid: Optional[str] = member_cids[0]
+    types = [t for t in as_list(cfg.adapter_opts.get("exclusion_types", list(VALID_TYPES)),
+                                "exclusion_types") if t in _TYPE_LABEL]
+    # Probe EVERY child tenant: each has its own scope grants, and an audit
+    # that can read one child can still be denied on another.
+    member_cids = as_list(cfg.adapter_opts.get("member_cids"), "member_cids") or [None]
 
     cloud = cfg.adapter_opts.get("cloud", "us-1")
     id_env = cfg.adapter_opts.get("client_id_env", "FALCON_CLIENT_ID")
@@ -88,21 +90,36 @@ def run(config_path: str) -> int:
     print(f"  cloud: {cloud}  ({base_url})")
     # Show which env var supplied the credential, never the credential value itself.
     print(f"  credentials: from env {id_env}")
-    if probe_cid:
-        print(f"  member_cid: {probe_cid}")
     print("=" * 70)
 
-    try:
-        # member_cid is bound at login (FalconPy ignores it per call), so the
-        # probe really exercises the child tenant, not the parent.
-        auth = adapter._auth(creds, base_url, probe_cid)
-        services = adapter._build_services(types, auth)
-    except RuntimeError as exc:
-        print(f"precheck: {exc}", file=sys.stderr)
-        return 1
-
     required_ok = True
+    for cid in member_cids:
+        if cid:
+            print(f"  member_cid: {cid}")
+        try:
+            # member_cid is bound at login (FalconPy ignores it per call), so the
+            # probe really exercises the child tenant, not the parent.
+            auth = adapter._auth(creds, base_url, cid)
+            services = adapter._build_services(types, auth)
+        except RuntimeError as exc:
+            print(f"precheck: {exc}", file=sys.stderr)
+            return 1
+        if not _probe_tenant(adapter, auth, services, types, cfg.adapter_opts):
+            required_ok = False
 
+    print("-" * 70)
+    if required_ok:
+        print("  RESULT: all required read scopes present. Safe to run the audit.")
+    else:
+        print("  RESULT: one or more required read scopes are MISSING. Grant the "
+              "scopes above\n          to the API client and re-run the pre-check.")
+    print("=" * 70)
+    return 0 if required_ok else 1
+
+
+def _probe_tenant(adapter, auth, services, types, opts) -> bool:
+    """Probe one tenant's collections; True when every required scope is OK."""
+    ok = True
     for excl_type in types:
         label, scope_name = _TYPE_LABEL[excl_type]
         try:
@@ -114,10 +131,10 @@ def run(config_path: str) -> int:
         if detail:
             print(f"         {detail}")
         if state != "OK":
-            required_ok = False
+            ok = False
 
     # Host Groups is optional - only relevant when resolving group names.
-    if cfg.adapter_opts.get("resolve_group_names", True):
+    if opts.get("resolve_group_names", True):
         try:
             hg = adapter._build_host_group(auth)
             resp = hg.query_host_groups(limit=1, offset=0)
@@ -131,15 +148,7 @@ def run(config_path: str) -> int:
         if state != "OK":
             print("         group IDs will not resolve to names; set "
                   "resolve_group_names: false to silence.")
-
-    print("-" * 70)
-    if required_ok:
-        print("  RESULT: all required read scopes present. Safe to run the audit.")
-    else:
-        print("  RESULT: one or more required read scopes are MISSING. Grant the "
-              "scopes above\n          to the API client and re-run the pre-check.")
-    print("=" * 70)
-    return 0 if required_ok else 1
+    return ok
 
 
 def main(argv: Optional[list] = None) -> int:

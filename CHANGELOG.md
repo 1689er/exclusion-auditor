@@ -5,6 +5,18 @@ All notable changes to this project are documented here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.2.1] - 2026-12-14
+Rule-data and validation follow-up to 0.2.0.
+
+### Upgrade notes
+- **New findings are expected:** the writable-path, LOLBin and interpreter lists grew
+  (`AppData\LocalLow`, the user-writable folders under `C:\Windows`, macOS temp folders,
+  more LOLBAS binaries), so exclusions there now fire EXCL-PATH-002/004 or EXCL-PROC-001.
+- **A config, rule or suppression file with a misspelled key now fails to load** with a
+  "did you mean" hint. Fix the key: the misspelling was being silently ignored, sometimes
+  with a broader effect than intended (e.g. a whole-rule suppression).
+
 ### Added
 - **Writable paths:** `AppData\LocalLow`; the default user-writable folders under
   `C:\Windows` used for allow-listing bypasses (`Tasks`, `Tracing`, `spool\drivers\color`,
@@ -17,6 +29,14 @@ All notable changes to this project are documented here. The format is based on
 - CI tests Python 3.15.
 
 ### Fixed
+- **A misspelled key could silently widen a suppression.** `value_regx:` (for
+  `value_regex:`) was ignored, leaving a suppression for the whole rule. Misspelled keys in
+  suppressions, rules, config and adapter options (`member_cid:` for `member_cids:`) are now
+  errors with a "did you mean" hint; unrelated extra keys (`author`, `tags`) are still allowed.
+- A scalar where a list belongs (`applies_to_types: ml`, `member_cids: CID1`) was split
+  into characters; it's now a one-item list.
+- `--check-scopes` probes every `member_cids` tenant, not only the first: scope grants can
+  differ per child.
 - Extension-less interpreter names (`python`, `perl`, `bash`) only match Unix-style values,
   so Windows folders such as `C:\Perl` or `C:\Tools\Python` aren't "interpreters".
 

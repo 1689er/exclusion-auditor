@@ -11,8 +11,12 @@ import yaml
 
 from .matchers import validate as validate_match
 from .models import SEVERITIES
+from .validation import as_list, check_keys
 
 REQUIRES = ("", "metadata", "corpus")
+RULE_KEYS = ("id", "name", "severity", "category", "mitre", "applies_to_types",
+             "description", "rationale", "match", "remediation", "references",
+             "enabled", "requires", "escalates")
 
 
 class RuleError(ValueError):
@@ -47,13 +51,14 @@ class Rule:
             name=d.get("name", d["id"]),
             severity=d.get("severity", "medium"),
             category=d.get("category", "uncategorized"),
-            applies_to_types=list(d.get("applies_to_types", ["*"])),
+            applies_to_types=as_list(d.get("applies_to_types", ["*"]),
+                                     f"rule {d['id']}: applies_to_types"),
             match=d.get("match", {}),
             description=d.get("description", ""),
             rationale=d.get("rationale", ""),
             remediation=d.get("remediation", ""),
             mitre=d.get("mitre", ""),
-            references=list(d.get("references", [])),
+            references=as_list(d.get("references", []), f"rule {d['id']}: references"),
             enabled=bool(d.get("enabled", True)),
             requires=d.get("requires", ""),
             escalates=bool(d.get("escalates", False)),
@@ -87,7 +92,11 @@ def load_rules(paths: List[str]) -> List[Rule]:
         for item in items:
             if not isinstance(item, dict) or "id" not in item:
                 continue
-            rule = Rule.from_dict(item, source_file=f)
+            try:
+                check_keys(item, RULE_KEYS, f"{f}: rule {item['id']}")
+                rule = Rule.from_dict(item, source_file=f)
+            except ValueError as exc:
+                raise RuleError(f"{f}: {exc}" if f not in str(exc) else str(exc)) from None
             _validate(rule)
             by_id[rule.id] = rule
     return list(by_id.values())

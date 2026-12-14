@@ -10,6 +10,16 @@ from typing import Dict, List
 import yaml
 
 from .models import SEVERITIES
+from .validation import check_keys
+
+# e.g. `member_cid:` for `member_cids:` would silently audit only the parent tenant.
+ADAPTER_KEYS = {
+    "import": ("path",),
+    "crowdstrike": ("cloud", "base_url", "client_id_env", "client_secret_env",
+                    "exclusion_types", "member_cids", "resolve_group_names"),
+}
+CONFIG_KEYS = ("adapter", "import", "crowdstrike", "rules", "data_dir", "data_overrides",
+               "suppressions", "output", "ci", "as_of")
 
 _PKG_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -58,12 +68,17 @@ class Config:
     def load(cls, path: str) -> "Config":
         with open(path, "r", encoding="utf-8") as fh:
             raw = yaml.safe_load(fh) or {}
+        check_keys(raw, CONFIG_KEYS, path)
         adapter = raw.get("adapter", "import")
         rules = raw.get("rules", {}) or {}
         output = raw.get("output", {}) or {}
         ci = raw.get("ci", {}) or {}
+        check_keys(rules, ("paths",), f"{path}: rules")
+        check_keys(output, ("format", "min_severity"), f"{path}: output")
+        check_keys(ci, ("fail_on",), f"{path}: ci")
         base = os.path.dirname(os.path.abspath(path))
         adapter_opts = dict(raw.get(adapter, {}) or {})
+        check_keys(adapter_opts, ADAPTER_KEYS.get(adapter, ()), f"{path}: {adapter}")
         if adapter == "import" and adapter_opts.get("path"):
             adapter_opts["path"] = resolve_path(adapter_opts["path"], base)
         cfg = cls(

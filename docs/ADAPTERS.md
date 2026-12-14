@@ -90,8 +90,8 @@ exclusion-auditor --config config.yaml
   tighten the process rules for your environment if needed.
 - **Flight Control / MSSP (`member_cids`).** The adapter logs in separately to each
   child CID (FalconPy binds `member_cid` at login and ignores it on individual calls),
-  and tags each exclusion with the child it came from. `--check-scopes` probes the
-  first listed child.
+  and tags each exclusion with the child it came from. `--check-scopes` probes every
+  listed child, since scope grants can differ per child.
 - **Host group names.** Scoped exclusions show host group *names* when
   `resolve_group_names: true` (the default) and the client has **Host Groups: Read**.
   Without that scope the tool prints a warning and falls back to group IDs — set
