@@ -36,6 +36,8 @@ All notable changes to this project are documented here. The format is based on
   unknown operator, invalid regex, missing suppression reason) instead of crashing mid-run.
 
 ### Changed
+- **Python 3.10+ required.** 3.9 reached end of life in October 2025 and GitHub's
+  current Ubuntu runners no longer provide it; CI now tests 3.10–3.14.
 - Suppressions without a `reason` (always documented as required) are now rejected.
 - CodeQL actions bumped together to v4.39.6; Dependabot groups action updates so
   `codeql-action/init` and `/analyze` can't drift apart again.
