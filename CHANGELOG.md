@@ -5,6 +5,18 @@ All notable changes to this project are documented here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.2.1] - 2026-12-14
+Rule-data and validation follow-up to 0.2.0.
+
+### Upgrade notes
+- **New findings are expected:** the writable-path, LOLBin and interpreter lists grew
+  (`AppData\LocalLow`, the user-writable folders under `C:\Windows`, macOS temp folders,
+  more LOLBAS binaries), so exclusions there now fire EXCL-PATH-002/004 or EXCL-PROC-001.
+- **A config, rule or suppression file with a misspelled key now fails to load** with a
+  "did you mean" hint. Fix the key: the misspelling was being silently ignored, sometimes
+  with a broader effect than intended (e.g. a whole-rule suppression).
+
 ### Added
 - **Writable paths:** `AppData\LocalLow`; the default user-writable folders under
   `C:\Windows` used for allow-listing bypasses (`Tasks`, `Tracing`, `spool\drivers\color`,
