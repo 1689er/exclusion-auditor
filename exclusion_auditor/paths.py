@@ -39,11 +39,44 @@ def normalize_segments(path: str, expand_env: bool = True) -> List[str]:
     return [seg for seg in p.split("\\") if seg != ""]
 
 
+RECURSIVE = "**"
+
+
 def _seg_match(base_seg: str, value_seg: str) -> bool:
     """Asymmetric: a wildcard in the *base* (pattern) matches any value segment,
     but a wildcard in the value must equal the base literally. This prevents a
     value like C:\\users\\*\\... from being judged 'under' C:\\users\\public."""
     return base_seg == "*" or base_seg == value_seg
+
+
+def _is_subtree_marker(seg: str) -> bool:
+    """A trailing segment made only of wildcards (``*``, ``**``, ``*.*``) means
+    "everything below" rather than naming a concrete child."""
+    return seg != "" and all(c in "*?." for c in seg) and any(c in WILDCARD_CHARS for c in seg)
+
+
+def _prefix_match(v: List[str], b: List[str], i: int = 0, j: int = 0) -> bool:
+    """True when base pattern ``b[j:]`` matches a leading run of value ``v[i:]``.
+
+    ``**`` is CrowdStrike's recursive glob ("zero or more path segments"). In
+    the value it can absorb any number of base segments, so ``C:\\Users\\**``
+    covers ``C:\\Users\\*\\Downloads``; in the base it can absorb any number of
+    value segments. Single-segment wildcards keep the asymmetric _seg_match rule.
+    """
+    while True:
+        if j == len(b):
+            return True                      # base fully consumed: value is at/under it
+        if i == len(v):
+            return False                     # value ends above the base
+        if v[i] == RECURSIVE:
+            # zero segments, or swallow one base segment and stay on the **
+            return _prefix_match(v, b, i + 1, j) or _prefix_match(v, b, i, j + 1)
+        if b[j] == RECURSIVE:
+            return _prefix_match(v, b, i, j + 1) or _prefix_match(v, b, i + 1, j)
+        if not _seg_match(b[j], v[i]):
+            return False
+        i += 1
+        j += 1
 
 
 def _strip_any_volume_prefix(segs: List[str]) -> tuple:
@@ -71,8 +104,9 @@ def path_is_under(value: str, base: str) -> bool:
     preserved exactly."""
     v = normalize_segments(value)
     b = normalize_segments(base)
-    # A trailing "*" on the base is a subtree marker ("everything below"); drop it.
-    while b and b[-1] in WILDCARD_CHARS:
+    # Trailing wildcard-only segments on the base ("*", "**", "*.*") are subtree
+    # markers ("everything below"); drop them.
+    while b and _is_subtree_marker(b[-1]):
         b.pop()
     if not b:
         return False
@@ -83,17 +117,12 @@ def path_is_under(value: str, base: str) -> bool:
         # segment on the base so the concrete tail can align...
         if b and b[0].endswith(":"):
             b = b[1:]
-        if not b or not v or len(v) < len(b):
+        if not b or not v:
             return False
         # ...and allow the base to match starting anywhere in the remainder.
-        for start in range(0, len(v) - len(b) + 1):
-            if all(_seg_match(b[i], v[start + i]) for i in range(len(b))):
-                return True
-        return False
+        return any(_prefix_match(v, b, start, 0) for start in range(len(v)))
 
-    if len(v) < len(b):
-        return False
-    return all(_seg_match(b[i], v[i]) for i in range(len(b)))
+    return _prefix_match(v, b)
 
 
 def is_path_like(value: str) -> bool:

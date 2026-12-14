@@ -67,8 +67,14 @@ def ioa_regex_to_path(regex: str) -> str:
 
 def ioa_pattern_kind(value: str) -> str:
     """process when the (normalized) IOA value is a concrete image path;
-    wildcard when it still carries glob/alternation that an attacker could satisfy."""
-    return "wildcard" if any(c in value for c in ("*", "?", "|")) else "process"
+    wildcard when it still carries glob/alternation that an attacker could satisfy.
+
+    The leading ``**\\`` any-path prefix (from Falcon's canonical ``.*\\\\``) is
+    an addressing convention, not an attacker-satisfiable wildcard, so it is
+    ignored here, the same way wildcard_depth ignores it for EXCL-PATH-001.
+    ``**\\Vendor\\agent.exe`` is therefore a concrete process image."""
+    rest = re.sub(r"^\*\*[\\/]", "", value or "")
+    return "wildcard" if any(c in rest for c in ("*", "?", "|")) else "process"
 
 
 # --- pure normalization ---------------------------------------------------
@@ -153,6 +159,9 @@ def normalize_ioa(raw: dict, tenant_cid: str = "",
         created_by=raw.get("created_by", "") or "",
         created_at=raw.get("created_on", "") or "",
         comment=comment,
+        # The command-line regex narrows an IOA exclusion; an interpreter
+        # excluded only for one exact command line is far less risky.
+        command_line=raw.get("cl_regex", "") or "",
     )
 
 
@@ -181,17 +190,18 @@ def _chunks(seq: List, size: int):
         yield seq[i:i + size]
 
 
-def collect_all(service, member_cid: Optional[str] = None,
-                page_size: int = 500, detail_batch: int = 100) -> List[dict]:
+def collect_all(service, page_size: int = 500, detail_batch: int = 100) -> List[dict]:
     """Page through query_exclusions to gather ids, then get_exclusions for
     details. `service` only needs query_exclusions/get_exclusions methods, so a
-    fake can be injected in tests."""
+    fake can be injected in tests.
+
+    The target tenant is fixed by how `service` was authenticated (see
+    CrowdStrikeAdapter._auth): FalconPy takes `member_cid` at login, and
+    silently drops it if passed to an individual call."""
     ids: List[str] = []
     offset = 0
     while True:
         kwargs = {"limit": page_size, "offset": offset}
-        if member_cid:
-            kwargs["member_cid"] = member_cid
         body = _check(service.query_exclusions(**kwargs), "query_exclusions")
         batch = body.get("resources", []) or []
         ids.extend(batch)
@@ -202,10 +212,7 @@ def collect_all(service, member_cid: Optional[str] = None,
 
     resources: List[dict] = []
     for chunk in _chunks(ids, detail_batch):
-        kwargs = {"ids": chunk}
-        if member_cid:
-            kwargs["member_cid"] = member_cid
-        body = _check(service.get_exclusions(**kwargs), "get_exclusions")
+        body = _check(service.get_exclusions(ids=chunk), "get_exclusions")
         resources.extend(body.get("resources", []) or [])
     return resources
 
@@ -224,17 +231,18 @@ def group_ids_by_cid(collected: List[tuple]) -> Dict[Optional[str], set]:
     return by_cid
 
 
-def resolve_group_names(hg_service, ids_by_cid: Dict[Optional[str], set],
+def resolve_group_names(hg_for_cid: Callable[[Optional[str]], object],
+                        ids_by_cid: Dict[Optional[str], set],
                         detail_batch: int = 100) -> Dict[str, str]:
-    """Build an id -> name map. `hg_service` only needs get_host_groups, so a
-    fake can be injected in tests."""
+    """Build an id -> name map. `hg_for_cid(cid)` returns a host-group service
+    authenticated to that tenant (it only needs get_host_groups, so a fake can
+    be injected in tests). Group ids are scoped to their CID, so each CID's ids
+    are resolved through that CID's own login."""
     mapping: Dict[str, str] = {}
     for cid, ids in ids_by_cid.items():
+        hg_service = hg_for_cid(cid)
         for chunk in _chunks(list(ids), detail_batch):
-            kwargs = {"ids": chunk}
-            if cid:
-                kwargs["member_cid"] = cid
-            body = _check(hg_service.get_host_groups(**kwargs), "get_host_groups")
+            body = _check(hg_service.get_host_groups(ids=chunk), "get_host_groups")
             for r in body.get("resources", []) or []:
                 if r.get("id"):
                     mapping[r["id"]] = r.get("name", r["id"])
@@ -267,24 +275,38 @@ class CrowdStrikeAdapter(Adapter):
             )
         return {"client_id": client_id, "client_secret": client_secret}
 
-    def _build_services(self, types: List[str], creds: Dict[str, str], base_url: str) -> Dict:
+    @staticmethod
+    def _falconpy():
         try:
-            from falconpy import IOAExclusions, MLExclusions, SensorVisibilityExclusions
+            import falconpy
         except ImportError as exc:
             raise RuntimeError(
                 "CrowdStrike adapter requires falconpy. Install with: "
                 "pip install crowdstrike-falconpy   (or: pip install '.[crowdstrike]')"
             ) from exc
-        classes = {
-            "ml": MLExclusions,
-            "ioa": IOAExclusions,
-            "sensor_visibility": SensorVisibilityExclusions,
-        }
-        return {t: classes[t](base_url=base_url, **creds) for t in types}
+        return falconpy
 
-    def _build_host_group(self, creds: Dict[str, str], base_url: str):
-        from falconpy import HostGroup
-        return HostGroup(base_url=base_url, **creds)
+    def _auth(self, creds: Dict[str, str], base_url: str, member_cid: Optional[str] = None):
+        """One OAuth2 login per tenant. For Flight Control / MSSP child CIDs the
+        member_cid MUST be set here: FalconPy binds the target tenant at login and
+        ignores a member_cid passed to individual API calls."""
+        fp = self._falconpy()
+        kwargs = dict(base_url=base_url, **creds)
+        if member_cid:
+            kwargs["member_cid"] = member_cid
+        return fp.OAuth2(**kwargs)
+
+    def _build_services(self, types: List[str], auth) -> Dict:
+        fp = self._falconpy()
+        classes = {
+            "ml": fp.MLExclusions,
+            "ioa": fp.IOAExclusions,
+            "sensor_visibility": fp.SensorVisibilityExclusions,
+        }
+        return {t: classes[t](auth_object=auth) for t in types}
+
+    def _build_host_group(self, auth):
+        return self._falconpy().HostGroup(auth_object=auth)
 
     def fetch(self) -> List[NormalizedExclusion]:
         types = self.opts.get("exclusion_types", list(VALID_TYPES))
@@ -294,14 +316,14 @@ class CrowdStrikeAdapter(Adapter):
 
         base_url = self._resolve_base_url()
         creds = self._credentials()
-        services = self._build_services(types, creds, base_url)
         member_cids = self.opts.get("member_cids") or [None]
+        auths = {cid: self._auth(creds, base_url, cid) for cid in member_cids}
 
         # 1. gather raw exclusions (keep type + cid alongside each)
         collected: List[tuple] = []
-        for excl_type, service in services.items():
-            for cid in member_cids:
-                for raw in collect_all(service, member_cid=cid):
+        for cid in member_cids:
+            for excl_type, service in self._build_services(types, auths[cid]).items():
+                for raw in collect_all(service):
                     collected.append((excl_type, cid, raw))
 
         # 2. resolve host group names (best-effort; degrade to ids on error)
@@ -310,8 +332,8 @@ class CrowdStrikeAdapter(Adapter):
             ids_by_cid = group_ids_by_cid(collected)
             if ids_by_cid:
                 try:
-                    hg = self._build_host_group(creds, base_url)
-                    group_names = resolve_group_names(hg, ids_by_cid)
+                    group_names = resolve_group_names(
+                        lambda cid: self._build_host_group(auths[cid]), ids_by_cid)
                 except Exception as exc:  # missing scope, API error, etc.
                     print(f"warning: could not resolve host group names ({exc}); "
                           "showing group IDs. Grant 'Host Groups: Read' or set "

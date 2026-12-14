@@ -7,8 +7,9 @@ names, or tenant identifiers.
 
 Each exclusion value is replaced by a per-run hashed token so correlation is
 preserved *within* a report ("these 3 findings are the same exclusion") while the
-value itself is irreversible. The salt is random per run and never stored, so
-tokens cannot be correlated across reports or brute-forced back to a value.
+value itself is irreversible. By default the salt is random per run and never
+stored, so tokens cannot be correlated across reports or brute-forced back to a
+value. --salt-file deliberately persists it (see load_or_create_salt).
 """
 
 from __future__ import annotations

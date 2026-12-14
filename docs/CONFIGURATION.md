@@ -22,12 +22,14 @@ environment without editing any code.
 | `output.format` | `table` | `table` \| `json` \| `markdown`. |
 | `output.min_severity` | `info` | Hide active findings below this. Suppressed findings are always shown. |
 | `ci.fail_on` | `critical` | With `--ci`, exit non-zero when any active finding is at/above this severity. |
+| `as_of` | today | `YYYY-MM-DD`. Evaluate exclusion age (stale rule) and suppression expiry as of this date, for reproducible re-runs of an exported snapshot. The bundled demo pins it. |
 
 ## CLI overrides
 `--config` is required (except with `--verify-share`). Other flags:
 - `--format table|json|markdown` — override `output.format`.
 - `--min-severity <level>` — override `output.min_severity`.
 - `--ci` — exit non-zero at/above `ci.fail_on`.
+- `--as-of YYYY-MM-DD` — override `as_of`.
 - `--check-scopes` — read-only pre-flight that confirms the configured API client has the
   required exclusion read scopes (and Host Groups, if name resolution is on), then exits.
   Run this before a first audit to fail fast on a missing scope.
@@ -71,5 +73,8 @@ suppressions:
 
 A suppression matches when `rule_id` matches **and** (`value` exact OR
 `value_regex` matches the exclusion's value). Omit both to suppress a rule
-entirely. Expired suppressions are ignored. See
+entirely. Expired suppressions stop applying: the finding comes back as active with a
+`suppression expired <date> - re-review` note, so an accepted risk never silently turns
+into an unexplained finding. A suppression without a `rule_id` or `reason`, with an
+invalid `value_regex`, or with a non-`YYYY-MM-DD` `expires` is rejected at load. See
 [`examples/suppressions.yml`](../examples/suppressions.yml).

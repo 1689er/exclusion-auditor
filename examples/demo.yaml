@@ -15,6 +15,10 @@ data_dir: data         # writable-paths.yml, interpreters.yml, lolbins.yml live 
 
 suppressions: examples/suppressions.yml
 
+# Pin "today" so the demo output (and the README table) never drifts as the
+# sample data ages. Leave this out of your own config to audit as of today.
+as_of: 2026-06-24
+
 output:
   format: table        # table | json | markdown
   min_severity: info

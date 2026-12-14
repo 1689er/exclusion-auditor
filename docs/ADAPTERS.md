@@ -81,11 +81,17 @@ exclusion-auditor --config config.yaml
 ```
 
 ### Notes & current limitations
-- **IOA values are regexes.** IOA exclusions are behavioral; the adapter maps
-  `ifn_regex` (image-file-name regex) to `value` and `pattern_kind: process`, and
-  keeps `name`/`pattern_name`/`cl_regex` in the comment. Path-style matchers are
-  approximate on regex values — tighten the process rules for your environment if
-  needed.
+- **IOA values are regexes.** IOA exclusions are behavioral; the adapter converts
+  `ifn_regex` (image-file-name regex) to a glob-style `value` (`.*\\app\.exe` →
+  `**\app.exe`; the leading any-path prefix is not counted as a wildcard), carries
+  `cl_regex` as `command_line` (an interpreter pinned to one command line scores
+  EXCL-PROC-004 medium instead of EXCL-PROC-001 high), and maps only the admin's
+  `description` to `comment`. Path-style matchers are approximate on regex values —
+  tighten the process rules for your environment if needed.
+- **Flight Control / MSSP (`member_cids`).** The adapter logs in separately to each
+  child CID (FalconPy binds `member_cid` at login and ignores it on individual calls),
+  and tags each exclusion with the child it came from. `--check-scopes` probes the
+  first listed child.
 - **Host group names.** Scoped exclusions show host group *names* when
   `resolve_group_names: true` (the default) and the client has **Host Groups: Read**.
   Without that scope the tool prints a warning and falls back to group IDs — set

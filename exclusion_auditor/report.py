@@ -39,10 +39,14 @@ def _render_finding_detail(lines, f):
     flag = " *escalated*" if f.escalated else ""
     lines.append(f"  [{SEV_LABEL[f.severity]}] {f.rule_id}  {f.rule_name}{flag}")
     lines.append(f"         exclusion : {f.exclusion.value}  ({f.exclusion.type}, scope={f.exclusion.scope})")
+    if f.exclusion.command_line:
+        lines.append(f"         cmdline   : {f.exclusion.command_line}")
     if f.mitre:
         lines.append(f"         mitre     : {f.mitre}")
     if f.escalation_note:
         lines.append(f"         note      : {f.escalation_note}")
+    if f.suppression_expired:
+        lines.append(f"         note      : suppression expired {f.suppression_expired} - re-review")
     lines.append(f"         fix       : {f.remediation.strip()}")
     lines.append("")
 
@@ -121,6 +125,7 @@ def _finding_dict(f: Finding) -> dict:
         "mitre": f.mitre,
         "suppressed": f.suppressed,
         "suppression_reason": f.suppression_reason,
+        "suppression_expired": f.suppression_expired,
         "remediation": f.remediation,
         "references": f.references,
         "exclusion": {
@@ -128,6 +133,7 @@ def _finding_dict(f: Finding) -> dict:
             "platform": f.exclusion.platform,
             "type": f.exclusion.type,
             "value": f.exclusion.value,
+            "command_line": f.exclusion.command_line,
             "pattern_kind": f.exclusion.pattern_kind,
             "scope": f.exclusion.scope,
             "created_by": f.exclusion.created_by,
