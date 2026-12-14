@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Changed
+- CI adds one aggregate check, **All tests passed**, that fails if any Python version's tests
+  fail. Branch protection can require just that check, so the test matrix can change
+  without editing the ruleset.
 
 ## [0.2.2] - 2026-12-14
 Secure-operation release: documentation and tooling for running the auditor against a

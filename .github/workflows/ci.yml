@@ -29,3 +29,21 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run tests
         run: pytest -q
+
+  # One stable check for branch protection to require, whatever the matrix
+  # holds: the ruleset can require "All tests passed" instead of each
+  # "test (3.x)", so adding or dropping a Python version never needs a
+  # ruleset edit. `always()` matters: a SKIPPED required check counts as
+  # passing, so this job must run (and fail) when any matrix job fails.
+  all-tests:
+    name: All tests passed
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every matrix job to succeed
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: |
+          echo "test matrix result: $RESULT"
+          test "$RESULT" = "success"
