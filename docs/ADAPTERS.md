@@ -59,11 +59,14 @@ Grant **Read** only on:
 Do **not** grant any Write scope. This tool never needs it.
 
 ### 3. Provide credentials via environment variables
-Secrets are read from the environment, never from the config file.
+Secrets are read from the environment, never from the config file. Type them at a
+prompt rather than on the command line, so they don't land on screen or in shell history:
 ```powershell
-$env:FALCON_CLIENT_ID     = "<client id>"
-$env:FALCON_CLIENT_SECRET = "<client secret>"
+$env:FALCON_CLIENT_ID     = Read-Host "Falcon client ID"
+$env:FALCON_CLIENT_SECRET = Read-Host "Falcon client secret" -MaskInput   # PowerShell 7
 ```
+For a production tenant, follow the full [secure assessment runbook](RUNBOOK.md): where
+to run it, a pinned install, proxies, where the confidential report goes, and cleanup.
 
 ### 4. Configure and run
 ```yaml

@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-14
+Secure-operation release: documentation and tooling for running the auditor against a
+production tenant, and for contributing calibration data, safely.
+
+### Added
+- **[Secure assessment runbook](docs/RUNBOOK.md)**: authorization; where to run it (managed
+  device, never personal/BYOD); a dedicated read-only API client per assessment; a private,
+  non-synced workspace; a pinned-release install in a virtual environment; entering the
+  credentials at a prompt (PowerShell 7 / 5.1 / bash) so they never hit the screen or shell
+  history; corporate proxies and TLS inspection without disabling verification; one run that
+  writes both the confidential and the sanitized report; cleanup, including deleting the
+  API client. Linked from the README, ENTERPRISE.md and ADAPTERS.md.
+- `--field-shapes PATH`: read-only sample of the field *names and types* (never values) of
+  the Falcon exclusion collections the auditor doesn't read yet (certificate-based,
+  application-abuse, self-service IOA, ML v2), auto-verified and deleted if anything looks
+  sensitive. SHARING.md gains a "Contributing calibration data" section.
+
+### Fixed
+- `examples/crowdstrike.yaml` pointed `suppressions:` at a file that doesn't exist, so a
+  first run failed after already pulling the tenant's data. The line is now commented out.
+- Docs and the example config no longer show the API secret typed on the command line.
+
 ## [0.2.1] - 2026-12-14
 Rule-data and validation follow-up to 0.2.0.
 
