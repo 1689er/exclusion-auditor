@@ -87,9 +87,20 @@ def _op_wildcard_at_depth_lte(arg, excl, data, now):
     return depth != -1 and depth <= int(arg)
 
 
+_WINDOWS_VALUE = re.compile(r"^[a-zA-Z]:|\\")
+
+
 def _op_process_name_in(arg, excl, data, now):
-    names = [str(n).lower() for n in _resolve_list(arg, data)]
-    return base_name(excl.value) in names
+    name = base_name(excl.value)
+    names = {str(n).lower() for n in _resolve_list(arg, data)}
+    if name not in names:
+        return False
+    # An extension-less name (python, perl, bash) is a Unix executable; on a
+    # Windows value it's just a folder (C:\Perl, C:\Tools\Python), not an
+    # interpreter. Windows interpreters are listed with their .exe.
+    if "." not in name and _WINDOWS_VALUE.search(excl.value or ""):
+        return False
+    return True
 
 
 def _op_command_line_is_broad(arg, excl, data, now):
