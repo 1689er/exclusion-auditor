@@ -40,20 +40,29 @@ class NormalizedExclusion:
     created_by: str = ""
     created_at: str = ""            # ISO-8601 string, optional
     comment: str = ""
+    command_line: str = ""          # process/IOA command-line constraint (regex), optional
 
     @classmethod
     def from_dict(cls, d: dict) -> "NormalizedExclusion":
+        def s(key: str, default: str = "") -> str:
+            # JSON null / blank CSV cell -> default, never the string "None".
+            v = d.get(key)
+            if v is None or (isinstance(v, str) and not v.strip()):
+                return default
+            return str(v)
+
         return cls(
-            id=str(d.get("id", "")),
-            platform=str(d.get("platform", "import")),
-            type=str(d.get("type", "path")),
-            value=str(d.get("value", "")),
-            pattern_kind=str(d.get("pattern_kind", "path")),
-            scope=str(d.get("scope", "global")),
-            tenant_cid=str(d.get("tenant_cid", "")),
-            created_by=str(d.get("created_by", "")),
-            created_at=str(d.get("created_at", "")),
-            comment=str(d.get("comment", "")),
+            id=s("id"),
+            platform=s("platform", "import"),
+            type=s("type", "path"),
+            value=s("value"),
+            pattern_kind=s("pattern_kind", "path"),
+            scope=s("scope", "global"),
+            tenant_cid=s("tenant_cid"),
+            created_by=s("created_by"),
+            created_at=s("created_at"),
+            comment=s("comment"),
+            command_line=s("command_line"),
         )
 
 
@@ -73,4 +82,5 @@ class Finding:
     escalation_note: str = ""
     suppressed: bool = False
     suppression_reason: str = ""
+    suppression_expired: str = ""    # expiry date of a suppression that no longer applies
     references: list = field(default_factory=list)

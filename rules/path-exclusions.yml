@@ -13,9 +13,12 @@
     A near-root exclusion is functionally equivalent to disabling protection on that host.
     Attackers do not need to find the excluded folder — almost everything is excluded.
   match:
+    # A trailing run of wildcard-only segments (\*, \**, \*.*, \**\*) means
+    # "everything below", so C:\Windows\** is as broad as C:\Windows\*.
     any_of:
-      - value_regex: '^[a-zA-Z]:\\?\*?$'                 # C:\  or  C:\*  or  C:
-      - value_regex: '^[a-zA-Z]:\\(Windows|Users|Program Files( \(x86\))?|ProgramData)\\?\*?$'
+      - value_regex: '^[a-zA-Z]:(\\[*?.]*)*$'            # C:  C:\  C:\*  C:\**  C:\**\*
+      - value_regex: '^[a-zA-Z]:\\(Windows|Users|Program Files( \(x86\))?|ProgramData)(\\[*?.]*)*$'
+      - value_regex: '^[\\/]+[*?.]*$'                      # /  or  /*  (Unix root)
       - wildcard_at_depth_lte: 1
   remediation: >
     Delete this exclusion immediately and rebuild it as a narrow path to the specific

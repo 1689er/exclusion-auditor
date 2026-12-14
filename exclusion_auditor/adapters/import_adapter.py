@@ -33,9 +33,11 @@ class ImportAdapter(Adapter):
             raise ValueError(f"unsupported import format '{ext}' (use .json or .csv)")
         return [NormalizedExclusion.from_dict(r) for r in rows]
 
+    # utf-8-sig: Excel "CSV UTF-8" and PowerShell exports start with a BOM,
+    # which would otherwise glue itself to the first column name ("\ufeffid").
     @staticmethod
     def _read_json(path: str) -> List[dict]:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, "r", encoding="utf-8-sig") as fh:
             data = json.load(fh)
         if isinstance(data, dict) and "exclusions" in data:
             data = data["exclusions"]
@@ -45,5 +47,5 @@ class ImportAdapter(Adapter):
 
     @staticmethod
     def _read_csv(path: str) -> List[dict]:
-        with open(path, "r", encoding="utf-8", newline="") as fh:
+        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
             return list(csv.DictReader(fh))

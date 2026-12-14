@@ -9,6 +9,15 @@ from typing import List
 
 import yaml
 
+from .matchers import validate as validate_match
+from .models import SEVERITIES
+
+REQUIRES = ("", "metadata", "corpus")
+
+
+class RuleError(ValueError):
+    """A rule file is malformed. The message names the file and rule id."""
+
 
 @dataclass
 class Rule:
@@ -69,12 +78,28 @@ def load_rules(paths: List[str]) -> List[Rule]:
 
     by_id = {}
     for f in files:
-        with open(f, "r", encoding="utf-8") as fh:
-            doc = yaml.safe_load(fh) or []
+        try:
+            with open(f, "r", encoding="utf-8") as fh:
+                doc = yaml.safe_load(fh) or []
+        except yaml.YAMLError as exc:
+            raise RuleError(f"{f}: invalid YAML: {exc}") from None
         items = doc if isinstance(doc, list) else [doc]
         for item in items:
             if not isinstance(item, dict) or "id" not in item:
                 continue
             rule = Rule.from_dict(item, source_file=f)
+            _validate(rule)
             by_id[rule.id] = rule
     return list(by_id.values())
+
+
+def _validate(rule: Rule) -> None:
+    where = f"{rule.source_file}: rule {rule.id}"
+    if rule.severity not in SEVERITIES:
+        raise RuleError(f"{where}: severity {rule.severity!r} must be one of {SEVERITIES}")
+    if rule.requires not in REQUIRES:
+        raise RuleError(f"{where}: requires {rule.requires!r} must be one of {list(REQUIRES)}")
+    try:
+        validate_match(rule.match)
+    except ValueError as exc:
+        raise RuleError(f"{where}: {exc}") from None

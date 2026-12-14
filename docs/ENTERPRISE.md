@@ -42,10 +42,15 @@ What sanitization removes/transforms:
 - **host group names** → reduced to `scope_class: global | scoped`
 - `created_by`, `created_at`, **comments**, **tenant CID**, exclusion ids → dropped
 
-The token is computed with a random per-run salt that is never stored, so:
+By default the token is computed with a random per-run salt that is never stored, so:
 - *within* one report you can still see that several findings are the same exclusion
   (same token), which helps triage;
 - the value cannot be reversed, and tokens cannot be correlated across separate reports.
+
+With `--salt-file` the salt **is** stored, on purpose, so tokens stay stable across runs and
+you can track an exclusion over time. Treat that salt file like a credential: anyone who has
+it can correlate reports and can confirm a guessed value (e.g. hash `C:\Windows\Temp` and look
+for the token). Never share it alongside a sanitized report.
 
 ## Recommended enterprise workflow
 1. Run with the full (confidential) report and keep it in approved storage for your own

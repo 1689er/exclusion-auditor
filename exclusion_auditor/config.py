@@ -8,6 +8,8 @@ from typing import Dict, List
 
 import yaml
 
+from .models import SEVERITIES
+
 
 @dataclass
 class Config:
@@ -20,6 +22,7 @@ class Config:
     output_format: str = "table"
     min_severity: str = "info"
     ci_fail_on: str = "critical"
+    as_of: str = ""                 # YYYY-MM-DD: evaluate ages/expiry as of this date
 
     @classmethod
     def load(cls, path: str) -> "Config":
@@ -29,7 +32,7 @@ class Config:
         rules = raw.get("rules", {}) or {}
         output = raw.get("output", {}) or {}
         ci = raw.get("ci", {}) or {}
-        return cls(
+        cfg = cls(
             adapter=adapter,
             # the adapter's own block, e.g. raw["crowdstrike"] or raw["import"]
             adapter_opts=raw.get(adapter, {}) or {},
@@ -40,4 +43,11 @@ class Config:
             output_format=output.get("format", "table"),
             min_severity=output.get("min_severity", "info"),
             ci_fail_on=ci.get("fail_on", "critical"),
+            as_of=str(raw.get("as_of", "") or ""),
         )
+        # A typo here would silently make --ci fail on everything (or nothing).
+        for key, val in (("output.min_severity", cfg.min_severity),
+                         ("ci.fail_on", cfg.ci_fail_on)):
+            if val not in SEVERITIES:
+                raise ValueError(f"{path}: {key} {val!r} must be one of {SEVERITIES}")
+        return cfg

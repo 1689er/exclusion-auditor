@@ -93,7 +93,10 @@ def run(config_path: str) -> int:
     print("=" * 70)
 
     try:
-        services = adapter._build_services(types, creds, base_url)
+        # member_cid is bound at login (FalconPy ignores it per call), so the
+        # probe really exercises the child tenant, not the parent.
+        auth = adapter._auth(creds, base_url, probe_cid)
+        services = adapter._build_services(types, auth)
     except RuntimeError as exc:
         print(f"precheck: {exc}", file=sys.stderr)
         return 1
@@ -102,11 +105,8 @@ def run(config_path: str) -> int:
 
     for excl_type in types:
         label, scope_name = _TYPE_LABEL[excl_type]
-        kwargs = {"limit": 1, "offset": 0}
-        if probe_cid:
-            kwargs["member_cid"] = probe_cid
         try:
-            resp = services[excl_type].query_exclusions(**kwargs)
+            resp = services[excl_type].query_exclusions(limit=1, offset=0)
             state, detail = _classify(resp)
         except Exception as exc:  # network / SDK level
             state, detail = "ERROR", str(exc)
@@ -119,11 +119,8 @@ def run(config_path: str) -> int:
     # Host Groups is optional - only relevant when resolving group names.
     if cfg.adapter_opts.get("resolve_group_names", True):
         try:
-            hg = adapter._build_host_group(creds, base_url)
-            kwargs = {"limit": 1, "offset": 0}
-            if probe_cid:
-                kwargs["member_cid"] = probe_cid
-            resp = hg.query_host_groups(**kwargs)
+            hg = adapter._build_host_group(auth)
+            resp = hg.query_host_groups(limit=1, offset=0)
             state, detail = _classify(resp)
         except Exception as exc:
             state, detail = "ERROR", str(exc)

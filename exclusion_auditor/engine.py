@@ -3,7 +3,8 @@ analysis, scope escalation, and suppressions."""
 
 from __future__ import annotations
 
-from typing import List
+from datetime import datetime, timezone
+from typing import List, Optional
 
 from . import matchers
 from .datarefs import DataResolver
@@ -19,10 +20,14 @@ ESCALATABLE_CATEGORIES = {"extension", "path", "process"}
 
 class Engine:
     def __init__(self, rules: List[Rule], data: DataResolver,
-                 suppressions: List[Suppression] | None = None):
+                 suppressions: List[Suppression] | None = None,
+                 now: Optional[datetime] = None):
+        """`now` fixes the evaluation time for age rules and suppression
+        expiry (config `as_of` / `--as-of`); default is the current time."""
         self.rules = rules
         self.data = data
         self.suppressions = suppressions or []
+        self.now = now or datetime.now(timezone.utc)
 
     def run(self, exclusions: List[NormalizedExclusion]) -> List[Finding]:
         findings: List[Finding] = []
@@ -43,7 +48,7 @@ class Engine:
                 continue  # handled in _corpus_findings
             if rule.requires == "metadata" and not excl.created_at:
                 continue
-            if matchers.evaluate(rule.match, excl, self.data):
+            if matchers.evaluate(rule.match, excl, self.data, self.now):
                 out.append(self._finding(rule, excl))
         return out
 
@@ -121,12 +126,22 @@ class Engine:
 
     # --- suppressions -----------------------------------------------------
     def _apply_suppressions(self, findings):
+        today = self.now.date()
         for f in findings:
+            expired = ""
             for s in self.suppressions:
-                if s.matches(f.rule_id, f.exclusion.value):
-                    f.suppressed = True
-                    f.suppression_reason = s.reason
-                    break
+                if not s.covers(f.rule_id, f.exclusion.value):
+                    continue
+                if s.is_expired(today):
+                    expired = expired or s.expires
+                    continue
+                f.suppressed = True
+                f.suppression_reason = s.reason
+                break
+            if not f.suppressed and expired:
+                # Don't let an accepted risk silently turn back into a plain
+                # finding: say why it reappeared.
+                f.suppression_expired = expired
 
 
 def sort_findings(findings: List[Finding]) -> List[Finding]:

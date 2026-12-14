@@ -13,3 +13,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # One PR for all action bumps. codeql-action/init and /analyze must run the
+    # same version; bumped in separate PRs each one fails on its own (#52/#53).
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -15,7 +15,11 @@
     layer where living-off-the-land attacks operate. The binary is "trusted", so the
     exclusion looks harmless, but it disables detection of malicious *use* of that binary.
   match:
-    process_name_in: ref:interpreters
+    # An interpreter pinned to one exact command line is EXCL-PROC-004 (medium),
+    # so following this rule's own remediation actually clears it.
+    all_of:
+      - process_name_in: ref:interpreters
+      - command_line_is_broad: true
   remediation: >
     Remove the process exclusion. If a specific automation script trips a false positive,
     exclude that script by full path/hash, or build a tuned IOA exclusion scoped to the
@@ -23,6 +27,53 @@
   references:
     - https://www.falconpy.io/Service-Collections/IOA-Exclusions.html
     - https://lolbas-project.github.io/
+
+- id: EXCL-PROC-003
+  name: Process exclusion matches any process image
+  severity: critical
+  category: process
+  mitre: T1562.001
+  applies_to_types: ["process", "ioa"]
+  description: >
+    The excluded image is a pure wildcard (e.g. IOA ifn_regex `.*`, or `**\*.exe`) with no
+    command-line constraint, so the exclusion applies to every process.
+  rationale: >
+    An image-agnostic behavioral exclusion is a blanket bypass for the excluded detection
+    pattern: any attacker binary, under any name, from any location, inherits it.
+  match:
+    all_of:
+      - value_regex: '^(\*\*[\\/])?[*?]+(\.[^\\/]*)?$'   # **  *  **\*  **\*.exe
+      - command_line_is_broad: true
+  remediation: >
+    Delete the exclusion. Rebuild it pinned to the specific image path that caused the
+    false positive and, for IOA exclusions, the exact command line.
+  references:
+    - https://www.falconpy.io/Service-Collections/IOA-Exclusions.html
+    - https://attack.mitre.org/techniques/T1562/001/
+
+- id: EXCL-PROC-004
+  name: Interpreter excluded for a specific command line
+  severity: medium
+  category: process
+  mitre: T1562.001
+  applies_to_types: ["process", "ioa"]
+  description: >
+    A process exclusion targets a script interpreter or LOLBin, but is constrained by a
+    command-line regex.
+  rationale: >
+    Pinning an interpreter exclusion to one command line is the recommended way to tune
+    one, and far narrower than excluding the interpreter outright. It still deserves review:
+    an open-ended command-line regex (e.g. a trailing `.*`, or a script path in a writable
+    folder) lets an attacker append arguments or swap in their own script and inherit it.
+  match:
+    all_of:
+      - process_name_in: ref:interpreters
+      - command_line_is_broad: false
+  remediation: >
+    Confirm the command-line regex is anchored, names a script in an admin-only location,
+    and has no wildcard an attacker could satisfy with their own arguments.
+  references:
+    - https://www.falconpy.io/Service-Collections/IOA-Exclusions.html
 
 - id: EXCL-PROC-002
   name: Process exclusion uses a wildcard or writable path

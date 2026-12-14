@@ -30,7 +30,7 @@ python -m exclusion_auditor.cli --config examples/demo.yaml
 
 The demo runs the import adapter against `examples/sample-exclusions.json`, so it works with
 no API access. To audit your own environment, point the config at your exported exclusions
-(import adapter) or, soon, at the CrowdStrike adapter. Other flags: `--format json|markdown`,
+(import adapter) or at your Falcon tenant (CrowdStrike adapter). Other flags: `--format json|markdown`,
 `--min-severity high`, and `--ci` (exit non-zero at/above `ci.fail_on`).
 
 ## How it works
@@ -63,6 +63,7 @@ Every adapter maps its vendor's exclusions into this shape:
 | `pattern_kind` | `path` \| `wildcard` \| `extension` \| `process` \| `hash` |
 | `scope` | `global` or `host_group:<name>` |
 | `created_by`, `created_at`, `comment` | governance metadata (drives hygiene rules) |
+| `command_line` | optional command-line constraint (Falcon IOA `cl_regex`) |
 
 CrowdStrike maps cleanly: the three FalconPy service collections
 ([ML](https://www.falconpy.io/Service-Collections/Ml-Exclusions.html),
@@ -82,12 +83,14 @@ Starter rules shipped:
 |----|----------|---------|
 | EXCL-EXT-001 | critical | executable/script extension excluded (`*.exe`, `*.ps1`, ...) |
 | EXCL-EXT-002 | high | macro-doc / archive extension excluded |
-| EXCL-PATH-001 | critical | root / near-root path excluded (`C:\`, `C:\Users`) |
+| EXCL-PATH-001 | critical | root / near-root path excluded (`C:\`, `C:\Users`, `C:\Windows\**`) |
 | EXCL-PATH-002 | high | user-writable directory excluded (Temp, AppData, ...) |
 | EXCL-PATH-003 | medium | wildcard inside a path |
 | EXCL-PATH-004 | high | exclusion overlaps a system/LOLBin location |
-| EXCL-PROC-001 | high | interpreter/LOLBin excluded from behavioral inspection |
+| EXCL-PROC-001 | high | interpreter/LOLBin excluded from behavioral inspection (any command line) |
 | EXCL-PROC-002 | high | process exclusion via wildcard/writable path |
+| EXCL-PROC-003 | critical | process exclusion matches any image (IOA `.*`) |
+| EXCL-PROC-004 | medium | interpreter excluded for one specific command line (review the regex) |
 | EXCL-SCOPE-001 | medium* | risky exclusion applied globally (*escalates other findings) |
 | EXCL-HYG-001 | low | no description/owner |
 | EXCL-HYG-002 | low | stale (>1y, unmodified) |
@@ -101,7 +104,9 @@ quiet enough to live with, which is what kills noisy scanners.
 
 ## What the demo produces
 [`examples/sample-exclusions.json`](examples/sample-exclusions.json) is a normalized demo set.
-Running it yields **12 findings across 3 exclusions** (the other 2 are suppressed / clean):
+Running it yields **12 findings across 3 exclusions** (the other 2 are suppressed / clean).
+`examples/demo.yaml` pins `as_of: 2026-06-24`, so this output doesn't drift as the sample
+data ages (run with `--as-of <today>` to watch the demo suppression expire):
 
 | Exclusion | Findings |
 |-----------|----------|
@@ -117,8 +122,8 @@ exclusion is exactly what the tool should *not* flag. That's the signal-to-noise
 ## Roadmap
 - **v0.1 — done.** Rule engine, import + CrowdStrike (read-only) adapters, table/JSON/Markdown
   reports, `--ci` gate, suppressions, and a pytest suite (`pytest -q`).
-- **v0.2** — more rules, group-name resolution for scoped Falcon exclusions, Defender adapter,
-  HTML report.
+- **v0.2** — calibration fixes from the 2026-12 audit (recursive `**` globs, IOA scoring,
+  Flight Control child CIDs, input robustness), more rules, Defender adapter, HTML report.
 - **Phase 2 (hygiene → detection)** — watch Falcon's exclusion **audit log** for newly added
   suspicious exclusions and alert. That turns this from a point-in-time audit into live
   T1562.001 detection.
@@ -126,7 +131,7 @@ exclusion is exactly what the tool should *not* flag. That's the signal-to-noise
 ## Tests
 ```bash
 pip install '.[dev]'   # pytest
-pytest -q              # 18 tests: engine behavior + CrowdStrike normalization (no creds needed)
+pytest -q              # engine, rules, adapters, redaction; no creds or tenant needed
 ```
 
 ## Design rules (don't compromise these)

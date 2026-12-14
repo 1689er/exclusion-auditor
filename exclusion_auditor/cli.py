@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import List
+from datetime import date, datetime, timezone
+from typing import List, Optional
+
+import yaml
 
 from . import __version__, report
 from .adapters import get_adapter
@@ -46,10 +49,24 @@ def build_parser() -> argparse.ArgumentParser:
                    help="sanitized output with only the aggregate summary (no per-finding rows)")
     p.add_argument("--salt-file", metavar="PATH",
                    help="use a persistent salt from PATH for value tokens (stable across runs); created if missing")
+    p.add_argument("--as-of", metavar="YYYY-MM-DD",
+                   help="evaluate exclusion age and suppression expiry as of this date "
+                        "(reproducible re-runs of an exported snapshot); default: today")
     p.add_argument("--verify-share", metavar="PATH",
                    help="scan a file for likely-sensitive content, report whether it's safe to share, and exit")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return p
+
+
+def _as_of(value: str) -> Optional[datetime]:
+    """'' -> None (now); 'YYYY-MM-DD' -> end of that day, UTC."""
+    if not value:
+        return None
+    try:
+        d = date.fromisoformat(str(value))
+    except ValueError:
+        raise ValueError(f"as-of date {value!r} is not YYYY-MM-DD") from None
+    return datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc)
 
 
 def _decode_best(raw: bytes) -> str:
@@ -103,7 +120,11 @@ def main(argv=None) -> int:
     if not args.config:
         print("error: --config is required (unless using --verify-share)", file=sys.stderr)
         return 2
-    cfg = Config.load(args.config)
+    try:
+        cfg = Config.load(args.config)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        print(f"error: cannot load config: {exc}", file=sys.stderr)
+        return 2
 
     # Read-only pre-flight: confirm the API client has the required read scopes.
     if args.check_scopes:
@@ -123,15 +144,24 @@ def main(argv=None) -> int:
         return 2
 
     # 2. load rules, data, suppressions
-    rules = load_rules(cfg.rules_paths)
+    try:
+        rules = load_rules(cfg.rules_paths)
+        suppressions = load_suppressions(cfg.suppressions_path)
+        now = _as_of(args.as_of or cfg.as_of)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if not rules:
         print(f"error: no rules found in {cfg.rules_paths}", file=sys.stderr)
         return 2
     data = DataResolver(cfg.data_dir, cfg.data_overrides)
-    suppressions = load_suppressions(cfg.suppressions_path)
 
     # 3. audit
-    findings = Engine(rules, data, suppressions).run(exclusions)
+    try:
+        findings = Engine(rules, data, suppressions, now=now).run(exclusions)
+    except (OSError, yaml.YAMLError) as exc:   # e.g. a missing/broken ref: data file
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     findings = _filter_min_severity(findings, min_sev)
 
     # 4. report
