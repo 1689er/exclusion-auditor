@@ -66,7 +66,13 @@ community can grow them with small, reviewable PRs.
 - A finding inherits its rule's `severity`.
 - A `scope` rule that matches can **escalate** another finding on the same exclusion by one
   level (e.g. a `high` path exclusion applied globally becomes `critical`). The engine applies
-  escalation after base scoring; see `rules/scope-and-hygiene.yml`.
+  escalation after base scoring; see `rules/scope-and-hygiene.yml`. A rule with
+  `escalates: true` is reported only on exclusions where it escalated something: a specific,
+  well-built exclusion that merely happens to be global gets no finding.
+- `requires: corpus` rules (EXCL-HYG-003) are evaluated by the engine across the whole set:
+  an exclusion is redundant only when another one of the same `type` and tenant, whose scope
+  includes its hosts, matches a strict superset of its paths. Near-root exclusions never
+  count as coverers.
 
 ## Suppressions
 Findings can be silenced via `examples/suppressions.yml`. A suppression matches on

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import date, datetime, timezone
 from typing import List, Optional
@@ -188,15 +189,30 @@ def main(argv=None) -> int:
         from .redact import scan_for_sensitive
         leaks = scan_for_sensitive(payload)
         if leaks:
-            print(f"DANGER: {args.share_out} unexpectedly contains sensitive-looking "
-                  f"content ({leaks[0][0]}) - do NOT share. Please report this as a bug.",
-                  file=sys.stderr)
+            # Don't leave a file that failed the share check lying around to be
+            # attached to a ticket later.
+            try:
+                os.remove(args.share_out)
+                fate = "it has been deleted"
+            except OSError:
+                fate = "DELETE IT"
+            print(f"DANGER: {args.share_out} unexpectedly contained sensitive-looking "
+                  f"content ({leaks[0][0]}); {fate}. Do NOT share it. Please report this "
+                  "as a bug (custom rule names are a common cause).", file=sys.stderr)
             return 2
         print(f"wrote sanitized report to {args.share_out} (auto-verified: safe to share)",
               file=sys.stderr)
 
     if args.redact or args.summary_only:
-        print(report.render_sanitized(share, fmt))
+        from .redact import scan_for_sensitive
+        rendered = report.render_sanitized(share, fmt)
+        leaks = scan_for_sensitive(rendered)
+        if leaks:
+            print(f"DANGER: sanitized output unexpectedly contains sensitive-looking "
+                  f"content ({leaks[0][0]}); not printed. Please report this as a bug "
+                  "(custom rule names are a common cause).", file=sys.stderr)
+            return 2
+        print(rendered)
     else:
         print(report.render(findings, fmt, total_exclusions=total))
 

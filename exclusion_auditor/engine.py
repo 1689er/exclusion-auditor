@@ -7,9 +7,9 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from . import matchers
+from .coverage import find_redundant
 from .datarefs import DataResolver
 from .models import Finding, NormalizedExclusion, bump_severity, severity_rank
-from .paths import normalize_segments, path_is_under
 from .rules import Rule
 from .suppressions import Suppression
 
@@ -70,53 +70,42 @@ class Engine:
         corpus_rules = [r for r in self.rules if r.enabled and r.requires == "corpus"]
         if not corpus_rules:
             return []
+        redundant = find_redundant(exclusions)   # computed once for all corpus rules
         out = []
         for rule in corpus_rules:
-            for excl in exclusions:
+            for idx, red in sorted(redundant.items()):
+                excl = exclusions[idx]
                 if not rule.applies_to(excl.type):
                     continue
-                covering = self._covered_by(excl, exclusions)
-                if covering is not None:
-                    f = self._finding(rule, excl)
-                    f.remediation = (
-                        f"Covered by broader exclusion '{covering.value}' "
-                        f"({covering.id}). " + rule.remediation
-                    )
-                    out.append(f)
+                f = self._finding(rule, excl)
+                what = "Duplicate of" if red.duplicate else "Covered by broader exclusion"
+                f.remediation = (f"{what} '{red.coverer.value}' ({red.coverer.id}). "
+                                 + rule.remediation)
+                out.append(f)
         return out
-
-    @staticmethod
-    def _covered_by(excl, exclusions):
-        """Find a *distinct, broader, non-near-root* exclusion that already
-        covers `excl`. Near-root coverers are skipped so a catastrophic C:\\*
-        doesn't flag everything else as merely 'redundant'."""
-        for other in exclusions:
-            if other.id == excl.id or other.value == excl.value:
-                continue
-            other_segs = normalize_segments(other.value)
-            while other_segs and other_segs[-1] in ("*", "?"):
-                other_segs.pop()
-            if len(other_segs) < 2:           # near-root / single segment: skip
-                continue
-            if path_is_under(excl.value, other.value):
-                return other
-        return None
 
     # --- scope escalation -------------------------------------------------
     def _apply_escalation(self, findings, exclusions):
-        # Which exclusion ids triggered an escalating (scope) rule?
+        """A scope rule (escalates: true) raises the other risk findings on the
+        same exclusion one level. It is reported only alongside such a finding:
+        on its own, a well-built global exclusion isn't a risk finding."""
         escalating_ids = {
-            f.exclusion.id for f in findings
+            id(f.exclusion) for f in findings
             if self._rule_escalates(f.rule_id)
         }
+        escalated_ids = set()
         for f in findings:
-            if (f.exclusion.id in escalating_ids
+            if (id(f.exclusion) in escalating_ids
                     and f.category in ESCALATABLE_CATEGORIES):
+                escalated_ids.add(id(f.exclusion))
                 raised = bump_severity(f.severity, 1)
                 if raised != f.severity:
                     f.severity = raised
                     f.escalated = True
                     f.escalation_note = "raised one level: applied at global scope"
+        findings[:] = [f for f in findings
+                       if not self._rule_escalates(f.rule_id)
+                       or id(f.exclusion) in escalated_ids]
 
     def _rule_escalates(self, rule_id: str) -> bool:
         for r in self.rules:

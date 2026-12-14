@@ -7,6 +7,7 @@ matchers can reason about paths consistently and cross-platform.
 
 from __future__ import annotations
 
+import fnmatch
 from typing import List
 
 # Common Windows environment variables expanded to a canonical, comparable form.
@@ -102,6 +103,11 @@ def path_is_under(value: str, base: str) -> bool:
     segment on the base (e.g. ``c:``) is dropped, since the value's volume is
     unspecified. Without such a prefix the original drive-anchored behavior is
     preserved exactly."""
+    # A Unix-anchored base (/tmp, /usr/bin) only applies to Unix paths. Without
+    # this, the any-volume branch below would match it anywhere inside a
+    # Windows value: **\Java\jre\bin\java.exe "under" /bin.
+    if (base or "").strip().startswith("/") and not (value or "").strip().startswith("/"):
+        return False
     v = normalize_segments(value)
     b = normalize_segments(base)
     # Trailing wildcard-only segments on the base ("*", "**", "*.*") are subtree
@@ -123,6 +129,45 @@ def path_is_under(value: str, base: str) -> bool:
         return any(_prefix_match(v, b, start, 0) for start in range(len(v)))
 
     return _prefix_match(v, b)
+
+
+def base_segments(base: str) -> List[str]:
+    """Normalized segments of a path used as a *base* (subtree): trailing
+    wildcard-only segments ("*", "**", "*.*") are dropped as subtree markers."""
+    b = normalize_segments(base)
+    while b and _is_subtree_marker(b[-1]):
+        b.pop()
+    return b
+
+
+def _has_wild(seg: str) -> bool:
+    return any(c in seg for c in WILDCARD_CHARS)
+
+
+def covers_segments(b: List[str], v: List[str], i: int = 0, j: int = 0) -> bool:
+    """Strict SUBSET test: is every path the value ``v`` can match inside the
+    subtree of base ``b``? (Contrast path_is_under, which asks whether the two
+    merely overlap - right for risk rules, wrong for "is this redundant".)
+
+    A value ``**`` is only covered by a base ``**``; a value wildcard segment
+    only by a base ``*``/``**``; a base ``*`` covers any single value segment.
+    So ``C:\\Vendor\\**`` is NOT covered by ``C:\\Vendor\\App``.
+    """
+    while True:
+        if j == len(b):
+            return True
+        if i == len(v):
+            return False
+        if b[j] == RECURSIVE:
+            return covers_segments(b, v, i, j + 1) or covers_segments(b, v, i + 1, j)
+        if v[i] == RECURSIVE:
+            return False
+        bj, vi = b[j], v[i]
+        if not (bj == "*" or bj == vi
+                or (_has_wild(bj) and not _has_wild(vi) and fnmatch.fnmatchcase(vi, bj))):
+            return False
+        i += 1
+        j += 1
 
 
 def is_path_like(value: str) -> bool:
@@ -162,7 +207,11 @@ def wildcard_depth(value: str) -> int:
     (e.g. ``\\Device\\HarddiskVolume*\\Users\\*\\...\\**\\*`` -> depth 1).
     """
     segs, _ = _strip_any_volume_prefix(normalize_segments(value, expand_env=False))
+    # Depth is measured with the drive as segment 0 (C:\Users -> Users is 1).
+    # An absolute Unix path has no drive segment, so shift it by one:
+    # /home/*/x has its wildcard at depth 2 (like C:\Users\*\x), not 1.
+    offset = 1 if (value or "").lstrip().startswith("/") else 0
     for idx, seg in enumerate(segs):
         if any(c in seg for c in WILDCARD_CHARS):
-            return idx
+            return idx + offset
     return -1

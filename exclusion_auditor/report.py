@@ -169,10 +169,25 @@ def _render_markdown(findings, total_exclusions) -> str:
     for f in active:
         sev = f.severity.upper() + ("*" if f.escalated else "")
         out.append(
-            f"| {sev} | {f.rule_id} {f.rule_name} | `{f.exclusion.value}` | "
-            f"{f.exclusion.type} | {f.exclusion.scope} | {f.mitre} |"
+            f"| {sev} | {_md(f.rule_id + ' ' + f.rule_name)} | {_md_code(f.exclusion.value)} | "
+            f"{_md(f.exclusion.type)} | {_md(f.exclusion.scope)} | {_md(f.mitre)} |"
         )
     return "\n".join(out)
+
+
+def _md(text: str) -> str:
+    """Make text safe inside a GFM table cell: a raw `|` (e.g. an IOA
+    alternation like (a|b)) would otherwise split the cell."""
+    return str(text or "").replace("\r", " ").replace("\n", " ").replace("|", "\\|")
+
+
+def _md_code(text: str) -> str:
+    """A table cell rendered as code. GFM still splits on `|` inside a code
+    span unless escaped; a backtick in the value needs a longer fence."""
+    body = _md(text)
+    fence = "``" if "`" in body else "`"
+    pad = " " if fence == "``" else ""
+    return f"{fence}{pad}{body}{pad}{fence}"
 
 
 def max_severity(findings: List[Finding]) -> str:

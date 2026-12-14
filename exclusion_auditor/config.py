@@ -3,12 +3,42 @@ configure the tool to their environment without touching code."""
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Dict, List
 
 import yaml
 
 from .models import SEVERITIES
+
+_PKG_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def bundled_dir(name: str) -> str:
+    """The rule library ("rules") or data lists ("data") shipped with the tool:
+    inside the installed package, or at the repo root in a source checkout."""
+    for cand in (os.path.join(_PKG_DIR, "_" + name),
+                 os.path.join(os.path.dirname(_PKG_DIR), name)):
+        if os.path.isdir(cand):
+            return cand
+    return name
+
+
+def resolve_path(p: str, config_dir: str, bundled: str = "") -> str:
+    """Resolve a relative path from the config: beside the config file first,
+    then the current directory (the historical behaviour, so configs written
+    relative to the repo root keep working), then - for the default `rules` /
+    `data` - the copy bundled with the tool."""
+    if not p or os.path.isabs(p):
+        return p
+    beside_config = os.path.join(config_dir, p)
+    if os.path.exists(beside_config):
+        return beside_config
+    if os.path.exists(p):
+        return p
+    if bundled and os.path.normpath(p) == bundled:
+        return bundled_dir(bundled)
+    return p
 
 
 @dataclass
@@ -32,14 +62,20 @@ class Config:
         rules = raw.get("rules", {}) or {}
         output = raw.get("output", {}) or {}
         ci = raw.get("ci", {}) or {}
+        base = os.path.dirname(os.path.abspath(path))
+        adapter_opts = dict(raw.get(adapter, {}) or {})
+        if adapter == "import" and adapter_opts.get("path"):
+            adapter_opts["path"] = resolve_path(adapter_opts["path"], base)
         cfg = cls(
             adapter=adapter,
             # the adapter's own block, e.g. raw["crowdstrike"] or raw["import"]
-            adapter_opts=raw.get(adapter, {}) or {},
-            rules_paths=list(rules.get("paths", ["rules"])),
-            data_dir=raw.get("data_dir", "data"),
-            data_overrides=raw.get("data_overrides", {}) or {},
-            suppressions_path=raw.get("suppressions", ""),
+            adapter_opts=adapter_opts,
+            rules_paths=[resolve_path(p, base, bundled="rules")
+                         for p in (rules.get("paths", ["rules"]) or [])],
+            data_dir=resolve_path(raw.get("data_dir", "data"), base, bundled="data"),
+            data_overrides={k: resolve_path(v, base)
+                            for k, v in (raw.get("data_overrides", {}) or {}).items()},
+            suppressions_path=resolve_path(raw.get("suppressions", "") or "", base),
             output_format=output.get("format", "table"),
             min_severity=output.get("min_severity", "info"),
             ci_fail_on=ci.get("fail_on", "critical"),
