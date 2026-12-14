@@ -5,6 +5,24 @@ All notable changes to this project are documented here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-13
+Calibration release from a full audit of v0.1.1.
+
+### Upgrade notes
+- **Expect more critical findings.** Recursive exclusions such as `C:\Windows\**` or
+  `C:\Users\**` were scored medium and are now critical, and IOA `.*` is critical. A
+  `--ci` gate that passed on 0.1.1 may now fail - on real risk it was missing before.
+- **Expect fewer noisy findings.** Ordinary `.*\\image.exe` IOA exclusions no longer fire
+  EXCL-PROC-002, clean global exclusions no longer get EXCL-SCOPE-001, and EXCL-HYG-003 only
+  reports true duplicates/subsets.
+- **Flight Control / MSSP users:** child-CID audits in 0.1.1 actually returned the parent
+  tenant's exclusions. Re-run them; 0.2.0 results are the first correct ones.
+- A suppression without a `reason`, with an invalid `value_regex`, or with a non-date
+  `expires` is now rejected at load (the docs always required a reason).
+- Relative config paths now resolve beside the config file first, then the current
+  directory. Configs written relative to the repo root keep working.
+
 ### Fixed
 - **EXCL-HYG-003 (redundancy) rewritten.** It now needs the same exclusion type, the same
   tenant, a scope that includes the other's hosts, and a strict superset of its paths.
