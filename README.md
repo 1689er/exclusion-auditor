@@ -155,7 +155,10 @@ exclusion-auditor --config config.yaml --share-out audit.sanitized.json   # safe
 exclusion-auditor --config config.yaml --redact --format markdown         # sanitized to stdout
 ```
 Each value becomes a per-run hashed token, so correlation survives but the value can't be
-recovered. Full details: [docs/ENTERPRISE.md](docs/ENTERPRISE.md). To contribute sanitized
+recovered. Full details: [docs/ENTERPRISE.md](docs/ENTERPRISE.md). **Running it against a
+production tenant? Follow the [secure assessment runbook](docs/RUNBOOK.md)**: managed
+device, pinned release, a dedicated read-only API client, credentials typed at a prompt,
+a non-synced workspace for the confidential report, and cleanup. To contribute sanitized
 results back for rule tuning (via Issues or Discussions), see [docs/SHARING.md](docs/SHARING.md).
 
 ## Contributing & contact

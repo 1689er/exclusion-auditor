@@ -53,6 +53,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--as-of", metavar="YYYY-MM-DD",
                    help="evaluate exclusion age and suppression expiry as of this date "
                         "(reproducible re-runs of an exported snapshot); default: today")
+    p.add_argument("--field-shapes", metavar="PATH",
+                   help="(CrowdStrike) write the field NAMES and types - never values - of the "
+                        "exclusion collections the auditor doesn't read yet to PATH, then exit")
     p.add_argument("--verify-share", metavar="PATH",
                    help="scan a file for likely-sensitive content, report whether it's safe to share, and exit")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -126,6 +129,11 @@ def main(argv=None) -> int:
     except (OSError, ValueError, yaml.YAMLError) as exc:
         print(f"error: cannot load config: {exc}", file=sys.stderr)
         return 2
+
+    # Read-only schema sample for calibrating future collections (keys only).
+    if args.field_shapes:
+        from .field_shapes import run as run_field_shapes
+        return run_field_shapes(args.config, args.field_shapes)
 
     # Read-only pre-flight: confirm the API client has the required read scopes.
     if args.check_scopes:

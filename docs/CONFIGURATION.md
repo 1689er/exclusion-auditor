@@ -48,6 +48,9 @@ environment without editing any code.
   rows); the most minimal thing to share.
 - `--salt-file PATH` — use a persistent salt so value tokens stay stable across runs (track
   the same exclusion over time). Created if missing; keep it private (git-ignored).
+- `--field-shapes PATH` — (CrowdStrike) write the field *names and types*, never values, of
+  the exclusion collections the auditor doesn't read yet, for calibration. Read-only;
+  auto-verified like `--share-out`. See [SHARING.md](SHARING.md#contributing-calibration-data).
 - `--verify-share PATH` — scan a file for likely-sensitive content and report whether it's
   safe to share, then exit. Run this on anything before you share it.
 

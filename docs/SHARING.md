@@ -46,5 +46,32 @@ Both Issues and Discussions accept file attachments — drag in `audit.sanitized
       describe the *shape* instead (e.g. "scoped path exclusion under a vendor dir").
 - [ ] Transferring the file off a corporate machine complies with your data-handling/DLP policy.
 
+## Contributing calibration data
+Two things help most right now, and both are safe to share:
+
+1. **Your sanitized report**, as above.
+2. **Field names of the newer Falcon exclusion collections** (certificate-based,
+   application-abuse, self-service IOA, ML v2), which the auditor doesn't read yet:
+   ```bash
+   exclusion-auditor --config config.yaml --field-shapes falcon-field-shapes.json
+   exclusion-auditor --verify-share falcon-field-shapes.json
+   ```
+   It only reads, and it writes field *names and types*, never values, ids, paths,
+   identities or CIDs, and checks its own output like `--share-out`. A collection your
+   API client can't read shows as a `403`, which is useful too.
+
+Some calibration questions can only be answered by looking at real values. Those
+reviews happen **locally**: look at your confidential report yourself and share only
+the counts. The open one: for user-writable findings on any-volume values, how many
+are real user-writable folders (`**\Users\*\AppData\Local\Temp\…`,
+`**\Windows\Temp\…`) versus a vendor's own folder that happens to be called
+Temp/Tmp (`**\Vendor\Temp\…`)? To list them from the confidential report:
+```powershell
+(Get-Content audit.CONFIDENTIAL.json -Raw | ConvertFrom-Json).findings |
+  Where-Object { $_.rule_id -eq 'EXCL-PATH-002' -and $_.exclusion.value -like '`*`*\*' } |
+  ForEach-Object { $_.exclusion.value } | Sort-Object -Unique
+```
+Post just the two numbers in Discussions.
+
 When in doubt, share less: even the **summary block** alone (counts by rule and severity)
 is enough for us to spot which rules are too noisy or too quiet.

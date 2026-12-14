@@ -2,7 +2,8 @@
 
 This tool is built to run inside enterprises against production EDR/NGAV tenants.
 This page covers its security posture and how to share findings without leaking
-company data.
+company data. For the step-by-step procedure (where to run it, pinned install, entering
+credentials, handling the output, cleanup) see the **[secure assessment runbook](RUNBOOK.md)**.
 
 ## Security posture
 - **Read-only.** Adapters only ever *read* exclusions (CrowdStrike: `query_exclusions`,
@@ -53,6 +54,8 @@ it can correlate reports and can confirm a guessed value (e.g. hash `C:\Windows\
 for the token). Never share it alongside a sanitized report.
 
 ## Recommended enterprise workflow
+0. Follow the [runbook](RUNBOOK.md): a managed device, a pinned release, a dedicated
+   read-only API client, and a non-synced workspace.
 1. Run with the full (confidential) report and keep it in approved storage for your own
    triage of specific findings.
 2. Generate a sanitized report (`--share-out`) for anything that leaves your control —

@@ -1,7 +1,10 @@
 # CrowdStrike Falcon config (READ-ONLY).
-# Copy to config.yaml (git-ignored) and adjust. Run:
-#   $env:FALCON_CLIENT_ID="...";  $env:FALCON_CLIENT_SECRET="..."   # PowerShell
-#   exclusion-auditor --config config.yaml
+# Copy to config.yaml (git-ignored) and adjust. Nothing secret goes in this file.
+# For a production tenant follow docs/RUNBOOK.md (where to run, entering the
+# secret without echoing it, where the confidential report goes, cleanup):
+#   $env:FALCON_CLIENT_ID = Read-Host "Falcon client ID"
+#   $env:FALCON_CLIENT_SECRET = Read-Host "Falcon client secret" -MaskInput   # PowerShell 7
+#   exclusion-auditor --config config.yaml --check-scopes
 #
 # The API client (Falcon console > Support and resources > API clients & keys)
 # needs READ scope on: ML Exclusions, IOA Exclusions, Sensor Visibility Exclusions.
@@ -26,7 +29,8 @@ data_dir: data
 # data_overrides:                   # extend the bundled lists for your environment
 #   writable-paths: ./my-writable-paths.yml
 
-suppressions: ./suppressions.yml    # your reviewed-and-accepted exclusions
+# suppressions: ./suppressions.yml  # your reviewed-and-accepted exclusions (create it first;
+#                                    # see examples/suppressions.yml for the format)
 
 output:
   format: table
