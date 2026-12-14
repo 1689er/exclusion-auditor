@@ -122,8 +122,11 @@ exclusion is exactly what the tool should *not* flag. That's the signal-to-noise
 ## Roadmap
 - **v0.1 — done.** Rule engine, import + CrowdStrike (read-only) adapters, table/JSON/Markdown
   reports, `--ci` gate, suppressions, and a pytest suite (`pytest -q`).
-- **v0.2** — calibration fixes from the 2026-12 audit (recursive `**` globs, IOA scoring,
-  Flight Control child CIDs, input robustness), more rules, Defender adapter, HTML report.
+- **v0.2 — done.** Calibration release from the 2026-12 audit: recursive `**` globs, IOA
+  scoring, Flight Control child CIDs, redundancy analysis, Unix paths, input robustness,
+  installable from any directory. See [CHANGELOG.md](CHANGELOG.md).
+- **v0.3** — the newer Falcon exclusion collections (certificate-based, application-abuse,
+  self-service IOA, ML v2), more rules, Defender adapter, HTML report.
 - **Phase 2 (hygiene → detection)** — watch Falcon's exclusion **audit log** for newly added
   suspicious exclusions and alert. That turns this from a point-in-time audit into live
   T1562.001 detection.
