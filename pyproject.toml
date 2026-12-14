@@ -7,7 +7,7 @@ name = "exclusion-auditor"
 version = "0.1.1"
 description = "Read-only NGAV/EDR exclusion risk and hygiene auditor (CrowdStrike-first, vendor-agnostic)."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [
     { name = "Justin Hickman", email = "jch1689@mail.com" },

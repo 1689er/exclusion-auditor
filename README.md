@@ -19,7 +19,7 @@ pluggable adapters, CrowdStrike Falcon first.
 
 ## Quickstart (zero credentials)
 
-Requires Python 3.10+.
+Requires Python 3.9+.
 
 ```bash
 pip install -e .                                    # or: pip install pyyaml
