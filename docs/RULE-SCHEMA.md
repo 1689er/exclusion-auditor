@@ -56,6 +56,8 @@ Rules are checked when they load: `severity` must be one of the five levels, `re
 must be empty, `metadata` or `corpus`, every operator in `match` must exist, and every
 `value_regex` must compile. A mistake fails the run with the file and rule id, instead of
 crashing halfway through or (inside an unreached `any_of` branch) never surfacing.
+A key that looks like a misspelling of a field above (`applies_to_type`) is rejected with
+a suggestion; other extra keys (`author`, `tags`) are allowed as your own metadata.
 
 ### `ref:` data files
 A value of `ref:writable-paths` loads the `entries:` list from `data/writable-paths.yml`.

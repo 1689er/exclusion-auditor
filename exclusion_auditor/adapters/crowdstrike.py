@@ -22,6 +22,7 @@ import sys
 from typing import Callable, Dict, List, Optional
 
 from ..models import NormalizedExclusion
+from ..validation import as_list
 from .base import Adapter
 
 # Falcon cloud region -> API base URL.
@@ -309,14 +310,14 @@ class CrowdStrikeAdapter(Adapter):
         return self._falconpy().HostGroup(auth_object=auth)
 
     def fetch(self) -> List[NormalizedExclusion]:
-        types = self.opts.get("exclusion_types", list(VALID_TYPES))
+        types = as_list(self.opts.get("exclusion_types", list(VALID_TYPES)), "exclusion_types")
         bad = [t for t in types if t not in VALID_TYPES]
         if bad:
             raise ValueError(f"invalid exclusion_types {bad}; valid: {list(VALID_TYPES)}")
 
         base_url = self._resolve_base_url()
         creds = self._credentials()
-        member_cids = self.opts.get("member_cids") or [None]
+        member_cids = as_list(self.opts.get("member_cids"), "member_cids") or [None]
         auths = {cid: self._auth(creds, base_url, cid) for cid in member_cids}
 
         # 1. gather raw exclusions (keep type + cid alongside each)

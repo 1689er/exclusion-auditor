@@ -7,6 +7,12 @@ the examples ([`examples/demo.yaml`](../examples/demo.yaml),
 working directory; the default `rules` and `data` fall back to the copies bundled with the
 tool, so an installed `exclusion-auditor` works from any directory.
 
+A key that looks like a misspelling of a known one (`suppression:`, `min_severty:`,
+`member_cid:`) is an error with a suggestion, because the silently-ignored version
+usually means something worse (no suppressions, the parent tenant only, ...). The same
+check applies to suppression entries: a misspelled `value_regx` would otherwise turn a
+one-exclusion suppression into one for the whole rule.
+
 Everything environment-specific lives here — you configure the tool to your
 environment without editing any code.
 

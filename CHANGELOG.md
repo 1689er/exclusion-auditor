@@ -17,6 +17,14 @@ All notable changes to this project are documented here. The format is based on
 - CI tests Python 3.15.
 
 ### Fixed
+- **A misspelled key could silently widen a suppression.** `value_regx:` (for
+  `value_regex:`) was ignored, leaving a suppression for the whole rule. Misspelled keys in
+  suppressions, rules, config and adapter options (`member_cid:` for `member_cids:`) are now
+  errors with a "did you mean" hint; unrelated extra keys (`author`, `tags`) are still allowed.
+- A scalar where a list belongs (`applies_to_types: ml`, `member_cids: CID1`) was split
+  into characters; it's now a one-item list.
+- `--check-scopes` probes every `member_cids` tenant, not only the first: scope grants can
+  differ per child.
 - Extension-less interpreter names (`python`, `perl`, `bash`) only match Unix-style values,
   so Windows folders such as `C:\Perl` or `C:\Tools\Python` aren't "interpreters".
 

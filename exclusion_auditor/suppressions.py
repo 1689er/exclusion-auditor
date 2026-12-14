@@ -10,6 +10,10 @@ from typing import List, Optional
 
 import yaml
 
+from .validation import check_keys
+
+SUPPRESSION_KEYS = ("rule_id", "reason", "value", "value_regex", "expires")
+
 
 @dataclass
 class Suppression:
@@ -49,7 +53,11 @@ def load_suppressions(path: str) -> List[Suppression]:
     with open(path, "r", encoding="utf-8") as fh:
         raw = yaml.safe_load(fh) or {}
     out = []
+    check_keys(raw, ("suppressions",), path)
     for i, item in enumerate(raw.get("suppressions", []) or []):
+        # A typo'd `value_regx` would leave value/value_regex empty, turning an
+        # entry meant for one exclusion into a rule-wide suppression.
+        check_keys(item, SUPPRESSION_KEYS, f"{path}: suppressions[{i}]")
         s = Suppression(
             rule_id=str(item.get("rule_id", "") or ""),
             reason=str(item.get("reason", "") or ""),
