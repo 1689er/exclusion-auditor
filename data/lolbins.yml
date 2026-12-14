@@ -9,6 +9,7 @@ directories:
   - 'C:\Windows\System32\WindowsPowerShell\v1.0'
   - 'C:\Windows\Microsoft.NET\Framework'
   - 'C:\Windows\Microsoft.NET\Framework64'
+  - 'C:\Windows\WinSxS'               # side-by-side copies of system binaries
   # Linux / macOS system binary directories (shells, interpreters, curl, ...)
   - '/bin'
   - '/sbin'
@@ -29,3 +30,24 @@ binaries:
   - cmstp.exe
   - msiexec.exe
   - forfiles.exe
+  # more signed proxy-execution / download / compile binaries (LOLBAS)
+  - mavinject.exe
+  - odbcconf.exe
+  - pcalua.exe
+  - hh.exe
+  - control.exe
+  - msdt.exe
+  - esentutl.exe
+  - expand.exe
+  - extrac32.exe
+  - ieexec.exe
+  - presentationhost.exe
+  - regasm.exe
+  - regsvcs.exe
+  - csc.exe
+  - jsc.exe
+  - wsl.exe
+  - bash.exe
+  - scriptrunner.exe
+  - syncappvpublishingserver.exe
+  - xwizard.exe

@@ -5,6 +5,24 @@ All notable changes to this project are documented here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- **Writable paths:** `AppData\LocalLow`; the default user-writable folders under
+  `C:\Windows` used for allow-listing bypasses (`Tasks`, `Tracing`, `spool\drivers\color`,
+  `Crypto\RSA\MachineKeys`, `com\dmp`, ...); macOS `/private/tmp`, `/private/var/folders`,
+  `/Users/Shared`, `/Users/*/Downloads`; Linux `/run/user/*`.
+- **LOLBins:** `C:\Windows\WinSxS`, and 20 more LOLBAS proxy-execution binaries
+  (`mavinject`, `odbcconf`, `pcalua`, `hh`, `msdt`, `csc`, `wsl`, ...).
+- **Interpreters:** `perl`, `ruby`, `php`, `node`, `python`, `pwsh`, `osascript`, plus
+  `wsl.exe`/`bash.exe`, `mavinject.exe`, `odbcconf.exe`, `hh.exe`.
+- CI tests Python 3.15.
+
+### Fixed
+- Extension-less interpreter names (`python`, `perl`, `bash`) only match Unix-style values,
+  so Windows folders such as `C:\Perl` or `C:\Tools\Python` aren't "interpreters".
+
+### Changed
+- Packaging metadata uses the SPDX `license = "MIT"` form (setuptools >= 77). The old
+  table form is deprecated and stops building after 2027-02-18.
 
 ## [0.2.0] - 2026-12-13
 Calibration release from a full audit of v0.1.1.

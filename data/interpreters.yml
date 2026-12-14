@@ -25,8 +25,20 @@ entries:
   - python.exe
   - node.exe
   - java.exe
+  - bash.exe          # WSL launcher
+  - wsl.exe
+  - mavinject.exe
+  - odbcconf.exe
+  - hh.exe
   # cross-platform shells
   - bash
   - sh
   - zsh
   - python3
+  - python
+  - perl
+  - ruby
+  - php
+  - node
+  - pwsh
+  - osascript         # macOS AppleScript/JXA
