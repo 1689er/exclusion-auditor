@@ -32,7 +32,23 @@ Changelog = "https://github.com/1689er/exclusion-auditor/blob/main/CHANGELOG.md"
 exclusion-auditor = "exclusion_auditor.cli:main"
 
 [tool.setuptools]
-packages = ["exclusion_auditor", "exclusion_auditor.adapters"]
+# The bundled rule library and data lists live at the repo root (rules/, data/)
+# for easy browsing and PRs; ship them inside the package so a plain
+# `pip install` works from any directory (see config.bundled_dir).
+packages = [
+    "exclusion_auditor",
+    "exclusion_auditor.adapters",
+    "exclusion_auditor._rules",
+    "exclusion_auditor._data",
+]
+
+[tool.setuptools.package-dir]
+"exclusion_auditor._rules" = "rules"
+"exclusion_auditor._data" = "data"
+
+[tool.setuptools.package-data]
+"exclusion_auditor._rules" = ["*.yml", "*.yaml"]
+"exclusion_auditor._data" = ["*.yml", "*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

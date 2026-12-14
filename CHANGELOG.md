@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 ### Fixed
+- **EXCL-HYG-003 (redundancy) rewritten.** It now needs the same exclusion type, the same
+  tenant, a scope that includes the other's hosts, and a strict superset of its paths.
+  Previously an IOA exclusion could be "covered" by an ML path, a group-A exclusion by a
+  group-B one, and (after the `**` fix) `C:\Vendor\**` by the narrower `C:\Vendor\App\**`.
+  Exact duplicates, previously skipped, are reported once as "Duplicate of". It also
+  scales: 10,000 exclusions in ~1.5 s, where 3,000 used to take ~36 s.
+- **EXCL-SCOPE-001 noise.** It's now reported only alongside a risk finding it escalates;
+  a clean global exclusion no longer gets a medium "Risky exclusion applied at global scope".
+- Escalation is tracked per exclusion, not per id: imports without an `id` column no longer
+  escalate every row's findings from one global row.
+- **Unix paths** were scored one level too shallow (no drive segment), so `/home/*/x` and
+  `/Users/*/Library/...` were near-root critical. Top-level trees (`/usr/**`, `/opt/*`,
+  `/home/**`) are EXCL-PATH-001, `/bin`, `/usr/bin` etc. are LOLBin locations, and Unix
+  data entries (`/tmp`, `/bin`) no longer match inside Windows any-volume values.
+- **`pip install .` produced a tool that only worked from the repo root.** `rules/` and
+  `data/` now ship inside the package; relative config paths resolve beside the config file,
+  then the current directory, then (for `rules`/`data`) the bundled copy.
+- Markdown report: `|` in values (IOA alternations) broke the table; cells are now escaped.
+- `--share-out` deletes a file that fails its own share check instead of leaving it on
+  disk; `--redact` refuses to print sanitized output that fails the check.
 - **Recursive `**` exclusions were under-scored.** CrowdStrike's recursive glob was not
   understood, so `C:\Windows\**`, `C:\Users\**` and `C:\Program Files\**` rated only medium
   (EXCL-PATH-003). `**` now means "zero or more segments" in path matching and EXCL-PATH-001;

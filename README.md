@@ -22,7 +22,7 @@ pluggable adapters, CrowdStrike Falcon first.
 Requires Python 3.9+.
 
 ```bash
-pip install -e .                                    # or: pip install pyyaml
+pip install -e .                                    # or: pip install .  (works from any directory)
 exclusion-auditor --config examples/demo.yaml       # audits the bundled demo set
 # without installing:
 python -m exclusion_auditor.cli --config examples/demo.yaml
@@ -91,10 +91,10 @@ Starter rules shipped:
 | EXCL-PROC-002 | high | process exclusion via wildcard/writable path |
 | EXCL-PROC-003 | critical | process exclusion matches any image (IOA `.*`) |
 | EXCL-PROC-004 | medium | interpreter excluded for one specific command line (review the regex) |
-| EXCL-SCOPE-001 | medium* | risky exclusion applied globally (*escalates other findings) |
+| EXCL-SCOPE-001 | medium* | risky exclusion applied globally (*escalates the other risk findings; reported only alongside one) |
 | EXCL-HYG-001 | low | no description/owner |
 | EXCL-HYG-002 | low | stale (>1y, unmodified) |
-| EXCL-HYG-003 | info | duplicate/overlapping |
+| EXCL-HYG-003 | info | duplicate of, or fully covered by, another exclusion (same type, tenant, and hosts) |
 
 ### Suppressions
 Reviewed-and-accepted findings are silenced via

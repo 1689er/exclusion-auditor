@@ -3,8 +3,9 @@
 The tool is driven by a single YAML config passed with `--config`. Copy one of
 the examples ([`examples/demo.yaml`](../examples/demo.yaml),
 [`examples/crowdstrike.yaml`](../examples/crowdstrike.yaml)) to `config.yaml`
-(git-ignored) and edit. Relative paths resolve against your current working
-directory, so run from the project root.
+(git-ignored) and edit. Relative paths resolve beside the config file first, then against your current
+working directory; the default `rules` and `data` fall back to the copies bundled with the
+tool, so an installed `exclusion-auditor` works from any directory.
 
 Everything environment-specific lives here — you configure the tool to your
 environment without editing any code.

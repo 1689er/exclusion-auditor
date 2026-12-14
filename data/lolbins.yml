@@ -9,6 +9,12 @@ directories:
   - 'C:\Windows\System32\WindowsPowerShell\v1.0'
   - 'C:\Windows\Microsoft.NET\Framework'
   - 'C:\Windows\Microsoft.NET\Framework64'
+  # Linux / macOS system binary directories (shells, interpreters, curl, ...)
+  - '/bin'
+  - '/sbin'
+  - '/usr/bin'
+  - '/usr/sbin'
+  - '/usr/local/bin'
 
 binaries:
   - powershell.exe

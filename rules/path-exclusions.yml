@@ -19,6 +19,8 @@
       - value_regex: '^[a-zA-Z]:(\\[*?.]*)*$'            # C:  C:\  C:\*  C:\**  C:\**\*
       - value_regex: '^[a-zA-Z]:\\(Windows|Users|Program Files( \(x86\))?|ProgramData)(\\[*?.]*)*$'
       - value_regex: '^[\\/]+[*?.]*$'                      # /  or  /*  (Unix root)
+      # Unix/macOS top-level system or home trees: /usr, /usr/*, /home/**, /Users ...
+      - value_regex: '^/(bin|sbin|lib|lib64|usr|etc|opt|var|home|root|Users|Applications|Library|System)(/[*?.]*)*/?$'
       - wildcard_at_depth_lte: 1
   remediation: >
     Delete this exclusion immediately and rebuild it as a narrow path to the specific
