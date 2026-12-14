@@ -19,7 +19,7 @@ pluggable adapters, CrowdStrike Falcon first.
 
 ## Quickstart (zero credentials)
 
-Requires Python 3.9+.
+Requires Python 3.10+.
 
 ```bash
 pip install -e .                                    # or: pip install .  (works from any directory)
